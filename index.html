@@ -180,7 +180,8 @@ header{border-bottom:1px solid var(--line)}
 .ctr .mid{min-width:64px}
 .t img{width:26px;height:26px}
 .row .sc{font-size:17px}
-.st.live{display:inline-block;background:color-mix(in srgb,var(--live) 16%,transparent);padding:1px 9px;border-radius:99px}
+.st.live{display:block;width:fit-content;background:color-mix(in srgb,var(--live) 16%,transparent);padding:1px 9px;border-radius:99px}
+.mid>.st.live,.dt .mid .st.live,.big .st.live{margin-left:auto;margin-right:auto}
 .lg{color:var(--ink);font-size:14px;margin:16px 0 6px}
 .lg .lb{box-shadow:0 0 0 1px var(--line)}
 .day,.sub{font-size:13px;letter-spacing:.02em;margin:18px 0 8px}
@@ -639,14 +640,22 @@ const depthOf=a=>{a=String(a||'').toUpperCase();
   if(/^(CD|CB|SW|LCB|RCB|LB|RB)/.test(a)||a==='D')return 1;
   if(/^DM|^CDM/.test(a))return 2;
   if(/^AM|^CAM|^LAM|^RAM/.test(a))return 4;
-  if(/^(LW|RW|LF|RF|W)$/.test(a)||/^(F|CF|ST|SS|LS|RS|FW)/.test(a))return 5;
+  if(/^(F|FW|ST)$/.test(a))return 6;
+  if(/^(LW|RW|LF|RF|W)$/.test(a)||/^(CF|SS|LS|RS)/.test(a))return 5;
   if(/^(CM|M|LM|RM|LCM|RCM)/.test(a))return 3;
   return null};
 const sideOf=p=>{const a=String(p.position?.abbreviation||'').toUpperCase(),n=String(p.position?.displayName||p.position?.name||'');
   if(/^L[A-Z]{0,2}$|-L$/.test(a)||/left/i.test(n))return 0;
   if(/^R[A-Z]{0,2}$|-R$/.test(a)||/right/i.test(n))return 2;
   return 1};
-const lastName=p=>{const full=String(p.athlete?.displayName||p.athlete?.shortName||'').trim().split(/\s+/);let n=full.pop()||'';if(/^(jr\.?|junior|filho|sr\.?)$/i.test(n)&&full.length)n=full.pop();return n.length>10?n.slice(0,9)+'…':n};
+const lastName=(p,max)=>{const full=String(p.athlete?.displayName||p.athlete?.shortName||'').trim().split(/\s+/);let n=full.pop()||'';if(/^(jr\.?|junior|filho|sr\.?)$/i.test(n)&&full.length)n=full.pop();return n.length>(max||10)?n.slice(0,(max||10)-1)+'…':n};
+// posição horizontal pela designação da fonte: 0 lateral esq., 1 esq.-centro, 2 centro, 3 dir.-centro, 4 lateral dir.
+const xRank=p=>{const a=String(p.position?.abbreviation||'').toUpperCase(),n=String(p.position?.displayName||p.position?.name||'');
+  if(/^(LB|LWB|LM|LW|LF)$/.test(a)||/^left (back|wing|mid|forward|winger)/i.test(n))return 0;
+  if(/^(RB|RWB|RM|RW|RF)$/.test(a)||/^right (back|wing|mid|forward|winger)/i.test(n))return 4;
+  if(/-L$/.test(a)||/^L(CB|CM|DM|AM|S)$/.test(a))return 1;
+  if(/-R$/.test(a)||/^R(CB|CM|DM|AM|S)$/.test(a))return 3;
+  return 2};
 function layoutTeam(r){
   const st=(r.roster||[]).filter(p=>p.starter).sort((a,b)=>(a.formationPlace||99)-(b.formationPlace||99));
   if(!st.length)return [];
@@ -659,25 +668,21 @@ function layoutTeam(r){
   let rows;
   if(fm.length&&fm.reduce((a,b)=>a+b,0)===rest.length){rows=[[gk]];let i=0;fm.forEach(n=>{rows.push(sorted.slice(i,i+n));i+=n})}
   else rows=[[gk],sorted.slice(0,4),sorted.slice(4,8),sorted.slice(8)];
-  rows=rows.filter(rw=>rw.length);
-  // direção do número de lugar (esquerda→direita ou o contrário) deduzida dos jogadores com lado conhecido
-  let asc=0,desc=0;
-  rows.forEach(rw=>{const sd=rw.filter(p=>sideOf(p)!==1);for(let i=0;i<sd.length;i++)for(let j=i+1;j<sd.length;j++){const a=sd[i],b=sd[j];if(sideOf(a)===sideOf(b)||a.formationPlace==null||b.formationPlace==null)continue;((sideOf(a)<sideOf(b))===(a.formationPlace<b.formationPlace))?asc++:desc++}});
-  const dir=desc>asc?-1:1;
-  return rows.map(rw=>rw.slice().sort((a,b)=>sideOf(a)-sideOf(b)||dir*((a.formationPlace||0)-(b.formationPlace||0))));
+  return rows.filter(rw=>rw.length).map(rw=>rw.slice().sort((a,b)=>xRank(a)-xRank(b)||(a.formationPlace||0)-(b.formationPlace||0)));
 }
+// como no LiveScore: a equipa da casa em cima (a atacar para baixo, espelhada) e a visitante em baixo
 function pitch(rs){
-  const W=100,H=180,flip=!!S.flip;
+  const W=100,H=180;
   let g=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block"><rect width="${W}" height="${H}" fill="#1c6b45"/>${[...Array(9)].map((_,i)=>`<rect y="${i*20}" width="${W}" height="10" fill="#fff" opacity=".06"/>`).join('')}<g fill="none" stroke="#fff" stroke-opacity=".75" stroke-width=".5"><rect x="3" y="3" width="94" height="174"/><line x1="3" y1="90" x2="97" y2="90"/><circle cx="50" cy="90" r="10"/><rect x="25" y="3" width="50" height="22"/><rect x="25" y="155" width="50" height="22"/><rect x="38" y="3" width="24" height="8"/><rect x="38" y="169" width="24" height="8"/></g><circle cx="50" cy="90" r=".9" fill="#fff"/>`;
   rs.forEach(r=>{
-    const home=r.homeAway==='home',hx=(r.team?.color||'0f6b4a').replace('#','').padEnd(6,'0'),col='#'+hx;
+    const top=r.homeAway==='home',hx=(r.team?.color||'0f6b4a').replace('#','').padEnd(6,'0'),col='#'+hx;
     const lum=(parseInt(hx.slice(0,2),16)*299+parseInt(hx.slice(2,4),16)*587+parseInt(hx.slice(4,6),16)*114)/1000,tc=lum>170?'#111':'#fff';
     const rows=layoutTeam(r);
     rows.forEach((rw,idx)=>{
-      const nl=rows.length-1,yh=idx===0?167:(nl>1?143-(idx-1)*(39/(nl-1)):125),y=home?yh:H-yh;
-      const sided=rw.some(p=>sideOf(p)!==1),n=rw.length,w=n<2?0:(sided?76:Math.min(76,26*(n-1)));
-      rw.forEach((p,i)=>{let x=n<2?50:50-w/2+i*(w/(n-1));if(!home)x=100-x;if(flip)x=100-x;
-        g+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.8" fill="${col}" stroke="#fff" stroke-width=".6"/><text x="${x.toFixed(1)}" y="${(y+1.3).toFixed(1)}" text-anchor="middle" font-size="3.5" font-weight="700" fill="${tc}">${esc(p.jersey||'')}</text><text x="${x.toFixed(1)}" y="${(y+8.2).toFixed(1)}" text-anchor="middle" font-size="2.8" font-weight="600" fill="#fff" stroke="#000" stroke-width=".55" paint-order="stroke">${esc(lastName(p))}</text>`})})});
+      const nl=rows.length-1,yh=idx===0?167:(nl>1?143-(idx-1)*(39/(nl-1)):125),y=top?H-yh:yh;
+      const n=rw.length,gap=n<2?0:Math.min(22,80/(n-1));
+      rw.forEach((p,i)=>{let x=50+(i-(n-1)/2)*gap;if(top)x=100-x;
+        g+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.8" fill="${col}" stroke="#fff" stroke-width=".6"/><text x="${x.toFixed(1)}" y="${(y+1.3).toFixed(1)}" text-anchor="middle" font-size="3.5" font-weight="700" fill="${tc}">${esc(p.jersey||'')}</text><text x="${x.toFixed(1)}" y="${(y+8.2).toFixed(1)}" text-anchor="middle" font-size="2.8" font-weight="600" fill="#fff" stroke="#000" stroke-width=".55" paint-order="stroke">${esc(lastName(p,n<=4?12:10))}</text>`})})});
   return g+'</svg>';
 }
 async function showTab(){
@@ -692,7 +697,7 @@ async function lineups(){
   try{const d=await getSum(x),rs=(d.rosters||[]).filter(r=>(r.roster||[]).length);
     if(!rs.length){el.innerHTML='<p class="msg">As constituições ainda não foram divulgadas.</p>';return}
     const A=rs.find(r=>r.homeAway==='away'),H=rs.find(r=>r.homeAway==='home'),sub=r=>(r.roster||[]).filter(p=>!p.starter).map(p=>esc(p.athlete?.shortName||p.athlete?.displayName)).join(', ');
-    el.innerHTML=`<div class="box"><div style="font-weight:700;margin-bottom:6px">${esc(A?.team?.displayName||'')} · ${esc(A?.formation||'')}</div><div class="pitch">${pitch(rs)}</div><div style="font-weight:700;margin-top:6px">${esc(H?.team?.displayName||'')} · ${esc(H?.formation||'')}</div><button class="seg" data-flip="1" style="width:100%;margin-top:8px">↔ Inverter esquerda e direita</button><div class="st" style="margin-top:6px">Dados da fonte: ${rs.map(r=>esc(r.team?.displayName||'')+' '+esc(r.formation||'?')+' → '+(r.roster||[]).filter(p=>p.starter).sort((a,b)=>(a.formationPlace||99)-(b.formationPlace||99)).map(p=>(p.formationPlace??'?')+':'+(p.position?.abbreviation||'?')).join(' ')).join(' | ')}</div>${rs.map(r=>sub(r)?`<div class="st" style="margin-top:8px"><b>${esc(r.team?.displayName||'')}</b> · suplentes: ${sub(r)}</div>`:'').join('')}</div>`;
+    el.innerHTML=`<div class="box"><div style="font-weight:700;margin-bottom:6px">${esc(H?.team?.displayName||'')} · ${esc(H?.formation||'')}</div><div class="pitch">${pitch(rs)}</div><div style="font-weight:700;margin-top:6px">${esc(A?.team?.displayName||'')} · ${esc(A?.formation||'')}</div>${rs.map(r=>sub(r)?`<div class="st" style="margin-top:8px"><b>${esc(r.team?.displayName||'')}</b> · suplentes: ${sub(r)}</div>`:'').join('')}</div>`;
   }catch{el.innerHTML='<p class="msg">Não foi possível carregar as constituições.</p>'}
 }
 // Canais aceites por competição (edita aqui). Só aparecem vídeos destes canais.
@@ -837,7 +842,6 @@ document.addEventListener('click',async e=>{
   if(b=t.closest('[data-id]')){openD(b.dataset.id);return}
   if(b=t.closest('[data-mt]')){mtab(b.dataset.mt);return}
   if(t.closest('#tb')){showTab();return}
-  if(t.closest('[data-flip]')){S.flip=!S.flip;save();lineups();return}
   if(t.closest('#lu')){lineups();return}
   if(b=t.closest('[data-vid]')){playVid(b.dataset.vid);return}
   if(b=t.closest('[data-ct]')){document.querySelectorAll('.cpn').forEach(x=>x.style.display=x.dataset.p===b.dataset.ct?'block':'none');document.querySelectorAll('.tabs .seg').forEach(s=>s.classList.toggle('on',s===b));return}
