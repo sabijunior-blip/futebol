@@ -18,7 +18,7 @@
 *{box-sizing:border-box;margin:0}
 html,body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
 html,body{height:100%}
-body{position:fixed;top:0;left:0;right:0;height:var(--h,100%);display:flex;flex-direction:column;overflow:hidden}
+body{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden}
 #scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 button{font-family:inherit}
 header{flex:none;position:relative;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 14px 8px;border-bottom:1px solid var(--line)}
@@ -209,8 +209,10 @@ td.p{color:var(--ink)}
 .bar button{border-radius:50%}
 .pitch{border-radius:18px}
 .gm{border-radius:2px}
+html{background:var(--card)}
+body{background:var(--bg)}
 /* barra de baixo compacta, ajustada aos ícones */
-nav{padding:3px 6px max(calc(env(safe-area-inset-bottom) * .6),12px);background:color-mix(in srgb,var(--card) 94%,transparent);border-top:1px solid var(--line)}
+nav{padding:3px 6px 6px;background:color-mix(in srgb,var(--card) 94%,transparent);border-top:1px solid var(--line)}
 nav button{padding:6px 0 3px;font-size:10px;gap:1px;letter-spacing:0}
 nav svg{width:22px;height:22px}
 nav button.on svg{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--acc) 55%,transparent))}
@@ -274,15 +276,6 @@ const LAY={
 const ACC={verde:['#0f6b4a','#22e07a'],azul:['#1d5fd1','#6aa3ff'],laranja:['#d4570f','#ff9a5c'],roxo:['#6b3fd1','#a98bff'],vermelho:['#c62828','#ff7a72'],amarelo:['#a87800','#ffd400']};
 const ESPN='https://site.api.espn.com/apis/',CORE='https://sports.core.api.espn.com/v2/sports/soccer/leagues/';
 const $=s=>document.querySelector(s);
-// iPhone (app no ecrã principal): ocupa a altura toda do ecrã, até ao fundo
-function fitH(){
-  try{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)&&(navigator.standalone||matchMedia('(display-mode:standalone)').matches);
-    if(!ios||!matchMedia('(orientation:portrait)').matches){document.documentElement.style.removeProperty('--h');return}
-    const h=Math.max(screen.width,screen.height);
-    if(h>window.innerHeight+2)document.documentElement.style.setProperty('--h',h+'px');else document.documentElement.style.removeProperty('--h');
-  }catch{}
-}
-fitH();addEventListener('resize',fitH);addEventListener('orientationchange',()=>setTimeout(fitH,250));
 const top0=()=>{const e=document.querySelector('#scroll');if(e)e.scrollTop=0};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const DEF={lay:'p',mode:'auto',acc:'verde',favs:[{name:'Sporting CP',full:'Sporting CP',lg:'por.1'}],yt:'',notif:false,canal:{}};
