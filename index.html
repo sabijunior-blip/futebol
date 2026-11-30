@@ -18,7 +18,7 @@
 *{box-sizing:border-box;margin:0}
 html,body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
 html,body{height:100%}
-body{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden}
+body{position:fixed;top:0;left:0;right:0;height:var(--h,100%);display:flex;flex-direction:column;overflow:hidden}
 #scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 button{font-family:inherit}
 header{flex:none;position:relative;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 14px 8px;border-bottom:1px solid var(--line)}
@@ -171,7 +171,9 @@ html,body{letter-spacing:-.005em}
 h1{justify-content:flex-start;gap:9px;font-size:21px;font-weight:800}
 h1:before{content:"";width:26px;height:26px;flex:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%2322e07a'/%3E%3Cpolygon points='50,28 70,43 62,67 38,67 30,43' fill='%230b0f0d'/%3E%3Cg stroke='%230b0f0d' stroke-width='5'%3E%3Cline x1='50' y1='28' x2='50' y2='6'/%3E%3Cline x1='70' y1='43' x2='92' y2='36'/%3E%3Cline x1='62' y1='67' x2='76' y2='86'/%3E%3Cline x1='38' y1='67' x2='24' y2='86'/%3E%3Cline x1='30' y1='43' x2='8' y2='36'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
 h1 small{margin-left:auto}
-header{border-bottom:1px solid var(--line)}
+header{border-bottom:1px solid var(--line);padding:calc(4px + env(safe-area-inset-top)) 14px 4px}
+header .chips{padding:4px 0 2px}
+header.nochips{border-bottom:0;padding-bottom:0}
 .chip{border-radius:99px;padding:7px 14px;background:var(--card);border-color:var(--line)}
 .chip.on,.seg.on,.dd.on{box-shadow:0 0 0 1px var(--acc),0 4px 14px -6px var(--acc)}
 .m{border-radius:18px;padding:12px 14px;border-color:var(--line)}
@@ -208,7 +210,7 @@ td.p{color:var(--ink)}
 .pitch{border-radius:18px}
 .gm{border-radius:2px}
 /* barra de baixo compacta, ajustada aos ícones */
-nav{padding:3px 6px calc(env(safe-area-inset-bottom) * .4);background:color-mix(in srgb,var(--card) 94%,transparent);border-top:1px solid var(--line)}
+nav{padding:3px 6px max(calc(env(safe-area-inset-bottom) * .6),12px);background:color-mix(in srgb,var(--card) 94%,transparent);border-top:1px solid var(--line)}
 nav button{padding:6px 0 3px;font-size:10px;gap:1px;letter-spacing:0}
 nav svg{width:22px;height:22px}
 nav button.on svg{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--acc) 55%,transparent))}
@@ -217,10 +219,7 @@ nav button.on svg{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--acc) 55%,tr
 </style>
 </head>
 <body>
-<header>
-  <h1>Futebol <small id="upd"></small></h1>
-  <div class="chips" id="chips"></div>
-</header>
+<header id="hd"><span id="upd" hidden></span><div class="chips" id="chips"></div></header>
 <div id="scroll"><main id="main"><p class="msg">A carregar…</p></main></div>
 <div id="sheet"><div class="p"><div class="bar"><span id="stt"></span><button id="cl" aria-label="Fechar">✕</button></div><div id="sc"></div></div></div>
 <div id="lb"><button id="lbx" aria-label="Fechar">✕</button><img id="lbi" alt=""></div>
@@ -275,12 +274,21 @@ const LAY={
 const ACC={verde:['#0f6b4a','#22e07a'],azul:['#1d5fd1','#6aa3ff'],laranja:['#d4570f','#ff9a5c'],roxo:['#6b3fd1','#a98bff'],vermelho:['#c62828','#ff7a72'],amarelo:['#a87800','#ffd400']};
 const ESPN='https://site.api.espn.com/apis/',CORE='https://sports.core.api.espn.com/v2/sports/soccer/leagues/';
 const $=s=>document.querySelector(s);
+// iPhone (app no ecrã principal): ocupa a altura toda do ecrã, até ao fundo
+function fitH(){
+  try{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)&&(navigator.standalone||matchMedia('(display-mode:standalone)').matches);
+    if(!ios||!matchMedia('(orientation:portrait)').matches){document.documentElement.style.removeProperty('--h');return}
+    const h=Math.max(screen.width,screen.height);
+    if(h>window.innerHeight+2)document.documentElement.style.setProperty('--h',h+'px');else document.documentElement.style.removeProperty('--h');
+  }catch{}
+}
+fitH();addEventListener('resize',fitH);addEventListener('orientationchange',()=>setTimeout(fitH,250));
 const top0=()=>{const e=document.querySelector('#scroll');if(e)e.scrollTop=0};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const DEF={lay:'p',mode:'auto',acc:'verde',favs:[{name:'Sporting CP',full:'Sporting CP',lg:'por.1'}],yt:'',notif:false,canal:{}};
 let S={...DEF};try{S={...DEF,...JSON.parse(localStorage.getItem('fut')||'{}')}}catch{}
 const save=()=>{try{localStorage.setItem('fut',JSON.stringify(S))}catch{}};
-let CFG={},tab='inicio',lg='all',ss='',addLg='',nsub='c',liga=null,lsub='j',calD=0,CACHE={};
+let LASTLOAD=0,CFG={},tab='inicio',lg='all',ss='',addLg='',nsub='c',liga=null,lsub='j',calD=0,CACHE={};
 const MAP=new Map();let loaded=false,badAll=false;
 const INI={'uefa.nations':'LN','fifa.world':'CM','uefa.euro':'CE','fifa.worldq.uefa':'QM','uefa.champions':'LC','uefa.europa':'LE','uefa.europa.conf':'LCf','por.taca.portugal':'TP','por.league_cup':'TL','por.2':'L2','eng.fa':'FA','eng.league_cup':'EFL','esp.copa_del_rey':'CR','ita.coppa_italia':'CI','ger.dfb_pokal':'DFB','fra.coupe_de_france':'CF'};
 const LGI=l=>`<span class="lb"><b>${esc(INI[l.id]||l.name.split(' ').map(w=>w[0]).join('').slice(0,3))}</b>${l.lg?`<img src="https://a.espncdn.com/i/leaguelogos/soccer/500/${l.lg}.png" alt="" onerror="this.remove()">`:''}</span>`;
@@ -301,6 +309,7 @@ function chips(){
   const all=[{id:'all',name:'Todas'},...LEAGUES];
   $('#chips').innerHTML=all.map(l=>`<button class="chip ${l.id===lg?'on':''}" data-l="${l.id}">${LGI(l)}${l.name}</button>`).join('');
   $('#chips').style.display=show?'flex':'none';
+  $('#hd').classList.toggle('nochips',!show);
 }
 $('#chips').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;lg=b.dataset.l;chips();render()};
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;tab=b.dataset.t;liga=null;
@@ -370,7 +379,7 @@ async function load(first){
   if(!STAT||ids.length)badAll=await pullDays(offs,ids);
   loaded=true;checkAlerts();re();
   if(!STAT&&(first||tick%20===0)){const ids=[...new Set([...S.favs.map(f=>f.lg||'por.1'),'por.1','uefa.champions','uefa.europa','uefa.nations'])];await pullDays([1,2,3,4,5,6,-1,-2,-3],ids);re()}
-  persist();tick++;
+  LASTLOAD=Date.now();persist();tick++;
 }
 const cp=x=>{const c=x.e.competitions[0].competitors;return[c.find(y=>y.homeAway==='home')||c[0],c.find(y=>y.homeAway==='away')||c[1]]};
 const state=x=>x.e.status.type.state,isLive=x=>state(x)==='in';
@@ -505,7 +514,7 @@ function capas(){
 /* ===== definições ===== */
 const SS={lay:'Layout',cor:'Cores',eq:'Equipas',al:'Alertas',vid:'Resumos em vídeo',lp:'Armazenamento',dg:'Diagnóstico'};
 function defs(){
-  if(!ss)return `<div class="set">${Object.entries(SS).map(([k,v])=>`<button class="opt" data-ss="${k}">${v} ›</button>`).join('')}</div>`;
+  if(!ss)return `<div class="set"><p style="margin:0 0 12px">${LASTLOAD?'Jogos atualizados às '+hm(new Date(LASTLOAD))+' · '+MAP.size+' jogos · base de dados '+(STAT?'carregada':'não carregada'):'A carregar jogos…'}</p>${Object.entries(SS).map(([k,v])=>`<button class="opt" data-ss="${k}">${v} ›</button>`).join('')}</div>`;
   const back=`<button class="back" data-ss="">← Definições</button><h3>${SS[ss]}</h3>`;
   const o=(k,v,t)=>`<button class="seg ${S[k]===v?'on':''}" data-s="${k}" data-v="${v}">${t}</button>`;
   if(ss==='lay')return `<div class="set">${back}<p style="margin:0 0 8px">Estilo dos cartões de jogo. Alguns mudam também o modo e a cor.</p>${Object.entries(LAY).map(([k,v])=>`<button class="opt ${S.lay==k?'on':''}" data-lay="${k}">${v.n}</button>`).join('')}</div>`;
@@ -827,7 +836,7 @@ document.addEventListener('click',async e=>{
     const o=$('#dgo');o.innerHTML='<p class="msg">A testar…</p>';
     const T=async(n,u)=>{try{const r=await fetch(u);let x='';if(r.ok){const tx=await r.text();x=tx.length+' bytes';try{const d=JSON.parse(tx);if(d.events)x+=', '+d.events.length+' jogos';else if(Array.isArray(d))x+=', '+d.length+' entradas'}catch{x+=' (não é JSON)'}}return `${r.ok?'✅':'❌'} ${n}: ${r.status} ${x}`}catch(e){return `❌ ${n}: sem resposta (${e.message})`}};
     const q='?t='+Date.now(),rows=await Promise.all([T('data/por.1.json','data/por.1.json'+q),T('data/eng.1.json','data/eng.1.json'+q),T('data/fotos.json','data/fotos.json'+q),T('canais.json','canais.json'+q),T('ESPN scoreboard',ESPN+'site/v2/sports/soccer/por.1/scoreboard'),T('manifest.json','manifest.json'+q)]);
-    o.innerHTML=rows.map(r=>`<div style="font-size:13px;padding:6px 0;border-bottom:1px solid var(--line)">${esc(r)}</div>`).join('')+`<p>Endereço desta página: ${esc(location.href)}</p><p>Jogos em memória: ${MAP.size}. Base de dados ${STAT?'carregada':'não carregada'}.</p>`;return}
+    o.innerHTML=rows.map(r=>`<div style="font-size:13px;padding:6px 0;border-bottom:1px solid var(--line)">${esc(r)}</div>`).join('')+`<p>Endereço desta página: ${esc(location.href)}</p><p>Altura: janela ${innerHeight}, ecrã ${screen.height}, corpo ${document.body.getBoundingClientRect().height|0}.</p><p>Jogos em memória: ${MAP.size}. Base de dados ${STAT?'carregada':'não carregada'}.</p>`;return}
   if(b=t.closest('[data-clr]')){
     const all=b.dataset.clr==='all';
     try{Object.keys(localStorage).filter(k=>k.startsWith('fut')&&(all||k!=='fut')).forEach(k=>localStorage.removeItem(k))}catch{}
