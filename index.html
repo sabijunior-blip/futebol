@@ -117,6 +117,8 @@ tr[data-club]{cursor:pointer}
 .sw button{width:42px;height:42px;border-radius:50%;border:3px solid var(--bg);outline:1px solid var(--line)}
 .sw button.on{outline:3px solid var(--ink)}
 .set input{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:14px system-ui}
+.set textarea,.set select{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:14px system-ui}
+.set summary{cursor:pointer;margin:6px 0}
 .set p{color:var(--mute);font-size:13px;margin-top:8px}
 .rs{margin-top:20px;border:1px solid var(--line);background:none;color:var(--mute);border-radius:12px;padding:10px 14px;font:600 14px system-ui}
 #sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.5);display:none}
@@ -505,7 +507,7 @@ function capas(){
     return `<div class="cw"><button data-cv="${esc(fu.join('|'))}"><img src="${th[0]}" data-u="${th.join('|')}" referrerpolicy="no-referrer" alt="" loading="lazy" onerror="capErr(this)"><small>${esc(n)}</small></button></div>`}).join('')}</div><p class="hint" style="margin-top:10px">Toca numa capa para ampliar e volta a tocar para ampliar mais. Portugueses primeiro. Fonte: capasjornais.pt.</p>`;
 }
 /* ===== definições ===== */
-const SS={lay:'Layout',cor:'Cores',eq:'Equipas',al:'Alertas',vid:'Resumos em vídeo',lp:'Armazenamento',dg:'Diagnóstico'};
+const SS={lay:'Layout',cor:'Cores',eq:'Equipas',al:'Alertas',vid:'Resumos em vídeo',tv:'TV ao vivo (teste)',lp:'Armazenamento',dg:'Diagnóstico'};
 function defs(){
   if(!ss)return `<div class="set"><p style="margin:0 0 12px">${LASTLOAD?'Jogos atualizados às '+hm(new Date(LASTLOAD))+' · '+MAP.size+' jogos · base de dados '+(STAT?'carregada':'não carregada'):'A carregar jogos…'}</p>${Object.entries(SS).map(([k,v])=>`<button class="opt" data-ss="${k}">${v} ›</button>`).join('')}</div>`;
   const back=`<button class="back" data-ss="">← Definições</button><h3>${SS[ss]}</h3>`;
@@ -514,6 +516,19 @@ function defs(){
   if(ss==='cor')return `<div class="set">${back}<div class="sub">Modo</div><div class="segs">${o('mode','auto','Auto')}${o('mode','claro','Claro')}${o('mode','escuro','Escuro')}</div><div class="sub">Cor de destaque</div><div class="sw">${Object.entries(ACC).map(([k,v])=>`<button class="${S.acc===k?'on':''}" data-s="acc" data-v="${k}" aria-label="${k}" style="background:${v[0]}"></button>`).join('')}</div></div>`;
   if(ss==='eq')return `<div class="set">${back}${S.favs.map((f,i)=>`<div class="opt ${i?'':'on'}" style="display:flex;justify-content:space-between;align-items:center"><span>${esc(f.full||f.name)}${i?'':' · principal'}</span><span>${i?`<button class="back" data-mf="${i}">Principal</button> `:''}${S.favs.length>1?`<button class="back" data-rf="${i}">✕</button>`:''}</span></div>`).join('')}<div class="sub">Adicionar equipa</div><div class="chips" style="flex-wrap:wrap">${LEAGUES.map(l=>`<button class="chip ${addLg===l.id?'on':''}" data-al="${l.id}">${LGI(l)}${l.name}</button>`).join('')}</div><div id="tp">${addLg?'<p class="msg">A carregar…</p>':''}</div></div>`;
   if(ss==='al')return `<div class="set">${back}<button class="opt ${S.notif?'on':''}" data-notif="1">${S.notif?'Alertas ativos':'Ativar alertas'}</button><p>Avisa quando uma das tuas equipas marca, quando o jogo começa e 15 minutos antes, com o canal. Funciona enquanto a app estiver aberta. Para receber com a app fechada é preciso um serviço externo de notificações, que ainda não está ligado.</p></div>`;
+  if(ss==='tv')return `<div class="set">${back}<p style="margin:0 0 10px">Cola o endereço de uma lista M3U ou M3U8, ou o link M3U de uma lista Xtream. O endereço fica guardado só neste telemóvel. Usa apenas listas com canais a que tens direito.</p>
+    <input id="tvu" placeholder="https://…/lista.m3u" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <button class="opt" data-tvload="1" style="margin-top:8px">Carregar lista</button>
+    <div class="st" id="tvs" style="margin:6px 0"></div>
+    <div id="tvp"></div>
+    <details style="margin:8px 0"><summary class="st">Se a lista não carregar</summary>
+      <p>Escolhe o ficheiro da lista (.m3u ou .m3u8) ou cola o conteúdo dela.</p>
+      <label class="opt" style="display:block;text-align:center">Escolher ficheiro<input id="tvf" type="file" accept=".m3u,.m3u8,.txt" hidden></label>
+      <textarea id="tvt" rows="4" placeholder="#EXTM3U …"></textarea>
+      <button class="opt" data-tvpaste="1" style="margin-top:8px">Usar texto colado</button></details>
+    <div id="tvc" style="display:none;gap:8px;margin:12px 0"><input id="tvq" placeholder="Pesquisar canal" style="flex:1"><select id="tvg" style="width:42%"></select></div>
+    <div id="tvl"></div>
+    <button class="rs" data-tvclear="1">Esquecer lista</button></div>`;
   if(ss==='lp'){let n=0;try{Object.keys(localStorage).filter(k=>k.startsWith('fut')).forEach(k=>{n+=(localStorage.getItem(k)||'').length})}catch{}
     return `<div class="set">${back}<p style="margin:0 0 10px">A app guarda no telemóvel só texto pequeno: jogos, calendários, os vídeos já encontrados (apenas o código do vídeo e o nome do canal) e as definições. Os vídeos em si nunca ficam guardados. Ocupa agora cerca de <b>${Math.max(1,Math.round(n/1024))} KB</b>.</p><button class="opt" data-clr="cache">Limpar jogos, vídeos e calendários guardados</button><button class="opt" data-clr="all">Limpar tudo, incluindo definições e equipas</button></div>`}
   if(ss==='dg')return `<div class="set">${back}<button class="opt" data-dg="1">Testar fontes de dados</button><div id="dgo"></div></div>`;
@@ -807,10 +822,19 @@ async function checkAlerts(){
   try{localStorage.setItem('fut_al',JSON.stringify(ALD))}catch{}
 }
 /* ===== eventos ===== */
-document.addEventListener('input',e=>{if(e.target.id==='ytk'){S.yt=e.target.value.trim();save()}});
+document.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.id==='tvf'&&t.files&&t.files[0]){tvStatus('A ler o ficheiro…');try{const x=await t.files[0].text();tvSet(parseM3U(x),x,'')}catch{tvStatus('Não foi possível ler o ficheiro.',true)}}
+  if(t.id==='tvg'){TVG=t.value;tvDraw()}
+});
+document.addEventListener('input',e=>{if(e.target.id==='tvq'){TVQ=e.target.value;tvDraw()}if(e.target.id==='ytk'){S.yt=e.target.value.trim();save()}});
 document.addEventListener('click',async e=>{
   const t=e.target;let b;
   if(t.id==='sheet'||t.closest('#cl')||t.closest('#cl3')){closeSheet();return}
+  if(b=t.closest('[data-tvch]')){tvPlay(+b.dataset.tvch);return}
+  if(t.closest('[data-tvload]')){tvGo();return}
+  if(t.closest('[data-tvpaste]')){const x=($('#tvt')&&$('#tvt').value)||'';tvSet(parseM3U(x),x,'');return}
+  if(t.closest('[data-tvclear]')){TVL=[];TVQ='';TVG='';try{localStorage.removeItem(TVKEY)}catch{}render();return}
   if(t.closest('#lbx')){$('#lb').classList.remove('on');return}
   if(t.id==='lbi'){t.classList.toggle('z');return}
   if(b=t.closest('[data-lay]')){S.lay=b.dataset.lay;const p=LAY[S.lay];if(p.mode)S.mode=p.mode;if(p.acc)S.acc=p.acc;save();theme();render();return}
@@ -886,6 +910,61 @@ async function liveTick(){
     updateHead();
   }finally{BUSY=false}
 }
+/* ===== TV ao vivo (teste) ===== */
+let TVL=[],TVQ='',TVG='';
+const TVKEY='fut_tv';
+function parseM3U(t){
+  const out=[];let cur=null;
+  for(const raw of String(t).split(/\r?\n/)){const l=raw.trim();if(!l)continue;
+    if(/^#EXTINF/i.test(l)){const at=k=>(l.match(new RegExp(k+'="([^"]*)"','i'))||[])[1]||'',c=l.indexOf(',');
+      cur={n:((c>=0?l.slice(c+1):'')||at('tvg-name')||'Canal').trim(),g:at('group-title'),lo:at('tvg-logo')}}
+    else if(l[0]!=='#'&&cur){cur.u=l;out.push(cur);cur=null}}
+  return out;
+}
+function tvNorm(u){u=String(u).trim();
+  if(/get\.php/i.test(u)){if(/output=/i.test(u))u=u.replace(/output=(ts|mpegts)/i,'output=m3u8');else u+=(u.includes('?')?'&':'?')+'output=m3u8'}
+  return u}
+async function tvFetch(u){
+  const tries=/^http:/i.test(u)?[u.replace(/^http:/i,'https:'),u]:[u];let err='';
+  for(const x of tries){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),20000);const r=await fetch(x,{signal:ac.signal});clearTimeout(tm);if(!r.ok){err='HTTP '+r.status;continue}return await r.text()}catch(e){err=e.name==='AbortError'?'tempo esgotado':'bloqueado pelo browser'}}
+  throw new Error(err||'erro');
+}
+const tvStatus=(m,bad)=>{const e=$('#tvs');if(e){e.textContent=m;e.style.color=bad?'var(--live)':''}};
+function tvSet(list,text,u){
+  if(!list.length&&u&&/#EXT-X-|\.m3u8/i.test(text||u))list=[{n:'Stream',g:'',lo:'',u}];
+  TVL=list;TVG='';TVQ='';
+  if(!list.length){tvStatus('A lista foi lida, mas não tem canais reconhecíveis.',true);tvDraw();return}
+  tvStatus(list.length+' canais carregados.');tvDraw();
+}
+async function tvGo(){
+  const i=$('#tvu');let u=((i&&i.value)||'').trim();if(!u){tvStatus('Cola o endereço da lista.',true);return}
+  u=tvNorm(u);if(i)i.value=u;try{localStorage.setItem(TVKEY,u)}catch{}
+  tvStatus('A carregar a lista…');
+  try{const t=await tvFetch(u);tvSet(parseM3U(t),t,u)}
+  catch(e){tvStatus('Não foi possível ler a lista ('+e.message+'). Causas habituais: o servidor não deixa páginas web lê-la, ou o endereço é http. Podes escolher o ficheiro da lista ou colar o conteúdo, logo abaixo.',true)}
+}
+function tvDraw(){
+  const box=$('#tvl'),ctl=$('#tvc');if(!box)return;
+  if(!TVL.length){box.innerHTML='';if(ctl)ctl.style.display='none';return}
+  if(ctl)ctl.style.display='flex';
+  const sel=$('#tvg');
+  if(sel&&!sel.dataset.ok){const gs=[...new Set(TVL.map(c=>c.g).filter(Boolean))].sort((a,b)=>a.localeCompare(b)).slice(0,150);
+    sel.innerHTML='<option value="">Todas as categorias</option>'+gs.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('');sel.dataset.ok='1'}
+  const q=TVQ.toLowerCase(),f=TVL.map((c,i)=>({c,i})).filter(({c})=>(!TVG||c.g===TVG)&&(!q||c.n.toLowerCase().includes(q)));
+  box.innerHTML=`<div class="st" style="margin-bottom:6px">${f.length} canais</div>`+f.slice(0,200).map(({c,i})=>`<button class="opt" data-tvch="${i}" style="display:flex;align-items:center;gap:10px">${c.lo?`<img src="${esc(c.lo)}" alt="" style="width:28px;height:28px;object-fit:contain" onerror="this.remove()">`:''}<span>${esc(c.n)}</span></button>`).join('')+(f.length>200?'<p class="st">Mostro os primeiros 200. Usa a pesquisa para ver os outros.</p>':'');
+}
+function tvPlay(i){
+  const c=TVL[i],w=$('#tvp');if(!c||!w)return;
+  const u=String(c.u).trim(),up=/^http:/i.test(u)?[u.replace(/^http:/i,'https:'),u]:[u];
+  const tries=up.map(x=>/\.ts(\?.*)?$/i.test(x)?x.replace(/\.ts(\?.*)?$/i,'.m3u8$1'):x);
+  w.innerHTML=`<div class="box" style="margin:12px 0"><h4>${esc(c.n)}</h4><video id="tvv" controls playsinline autoplay x-webkit-airplay="allow" style="width:100%;aspect-ratio:16/9;background:#000;border-radius:10px"></video><div class="st" id="tvm" style="margin-top:6px"></div></div>`;
+  const v=$('#tvv'),m=$('#tvm');let k=0;
+  const go=()=>{v.src=tries[k];m.textContent=k?'A tentar outra forma…':'A ligar…';if(v.play){const p=v.play();if(p&&p.catch)p.catch(()=>{})}};
+  v.onerror=()=>{k++;if(k<tries.length)go();else m.textContent='Este canal não abriu. Causas habituais: stream http (o iPhone bloqueia numa página https), formato que o Safari não toca, canal desligado ou limitado por país. Tenta outro canal.'};
+  v.onplaying=()=>{m.textContent='Em direto'};
+  go();const sc=$('#scroll');if(sc)sc.scrollTop=0;
+}
+function tvInit(){let u='';try{u=localStorage.getItem(TVKEY)||''}catch{}const i=$('#tvu');if(i)i.value=u;if(TVL.length){tvStatus(TVL.length+' canais carregados.');tvDraw()}}
 let tok=0;
 async function render(){
   const my=++tok;
@@ -893,7 +972,7 @@ async function render(){
     if(liga){$('#main').innerHTML='<p class="msg">A carregar…</p>';const h=await ligaView();if(my===tok)$('#main').innerHTML=h;return}
     $('#main').innerHTML=inicio();$('#upd').textContent=loaded?'Atualizado '+hm(new Date())+' · '+MAP.size+' jogos'+(STAT?'':' · sem base de dados'):'';return}
   if(tab==='cal'){$('#main').innerHTML=cal();return}
-  if(tab==='defs'){$('#main').innerHTML=defs();return}
+  if(tab==='defs'){$('#main').innerHTML=defs();if(ss==='tv')tvInit();return}
   const sw=`<div class="segs"><button class="seg ${nsub=='c'?'on':''}" data-ns="c">Capas</button><button class="seg ${nsub=='n'?'on':''}" data-ns="n">Notícias</button></div>`;
   $('#main').innerHTML=sw+'<p class="msg">A carregar…</p>';
   const h=await (nsub==='c'?capas():noticias());
