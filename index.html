@@ -519,10 +519,12 @@ function defs(){
   if(ss==='tv')return `<div class="set">${back}<p style="margin:0 0 10px">Cola o endereço de uma lista M3U ou M3U8, ou o link M3U de uma lista Xtream. O endereço fica guardado só neste telemóvel. Usa apenas listas com canais a que tens direito.</p>
     <input id="tvu" placeholder="https://…/lista.m3u" autocapitalize="off" autocorrect="off" spellcheck="false">
     <button class="opt" data-tvload="1" style="margin-top:8px">Carregar lista</button>
+    <label class="st" style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="tvvlc" type="checkbox" style="width:auto"> Abrir sempre os canais no VLC</label>
+    <button class="opt" data-tvvlc="1">Abrir esta lista no VLC (escolhes o canal lá)</button>
     <div class="st" id="tvs" style="margin:6px 0"></div>
     <div id="tvp"></div>
     <details style="margin:8px 0"><summary class="st">Se a lista não carregar</summary>
-      <p>Escolhe o ficheiro da lista (.m3u ou .m3u8) ou cola o conteúdo dela.</p>
+      <p>Abre o endereço da lista no Safari, seleciona tudo e copia, e cola abaixo. Ou guarda o ficheiro (.m3u ou .m3u8) em Ficheiros e escolhe-o aqui. Assim a app não precisa de ler o servidor.</p>
       <label class="opt" style="display:block;text-align:center">Escolher ficheiro<input id="tvf" type="file" accept=".m3u,.m3u8,.txt" hidden></label>
       <textarea id="tvt" rows="4" placeholder="#EXTM3U …"></textarea>
       <button class="opt" data-tvpaste="1" style="margin-top:8px">Usar texto colado</button></details>
@@ -826,6 +828,7 @@ document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.id==='tvf'&&t.files&&t.files[0]){tvStatus('A ler o ficheiro…');try{const x=await t.files[0].text();tvSet(parseM3U(x),x,'')}catch{tvStatus('Não foi possível ler o ficheiro.',true)}}
   if(t.id==='tvg'){TVG=t.value;tvDraw()}
+  if(t.id==='tvvlc'){try{localStorage.setItem('fut_vlc',t.checked?'1':'0')}catch{}}
 });
 document.addEventListener('input',e=>{if(e.target.id==='tvq'){TVQ=e.target.value;tvDraw()}if(e.target.id==='ytk'){S.yt=e.target.value.trim();save()}});
 document.addEventListener('click',async e=>{
@@ -833,6 +836,7 @@ document.addEventListener('click',async e=>{
   if(t.id==='sheet'||t.closest('#cl')||t.closest('#cl3')){closeSheet();return}
   if(b=t.closest('[data-tvch]')){tvPlay(+b.dataset.tvch);return}
   if(t.closest('[data-tvload]')){tvGo();return}
+  if(t.closest('[data-tvvlc]')){const x=(($('#tvu')&&$('#tvu').value)||'').trim();if(!x){tvStatus('Cola o endereço da lista.',true);return}try{localStorage.setItem(TVKEY,x)}catch{}location.href=vlcLink(x);return}
   if(t.closest('[data-tvpaste]')){const x=($('#tvt')&&$('#tvt').value)||'';tvSet(parseM3U(x),x,'');return}
   if(t.closest('[data-tvclear]')){TVL=[];TVQ='';TVG='';try{localStorage.removeItem(TVKEY)}catch{}render();return}
   if(t.closest('#lbx')){$('#lb').classList.remove('on');return}
@@ -912,6 +916,8 @@ async function liveTick(){
 }
 /* ===== TV ao vivo (teste) ===== */
 let TVL=[],TVQ='',TVG='';
+const vlcLink=u=>'vlc-x-callback://x-callback-url/stream?url='+encodeURIComponent(u);
+const tvAuto=()=>{try{return localStorage.getItem('fut_vlc')==='1'}catch{return false}};
 const TVKEY='fut_tv';
 function parseM3U(t){
   const out=[];let cur=null;
@@ -955,16 +961,19 @@ function tvDraw(){
 }
 function tvPlay(i){
   const c=TVL[i],w=$('#tvp');if(!c||!w)return;
-  const u=String(c.u).trim(),up=/^http:/i.test(u)?[u.replace(/^http:/i,'https:'),u]:[u];
+  const u=String(c.u).trim(),vl=vlcLink(u),auto=tvAuto(),up=/^http:/i.test(u)?[u.replace(/^http:/i,'https:'),u]:[u];
   const tries=up.map(x=>/\.ts(\?.*)?$/i.test(x)?x.replace(/\.ts(\?.*)?$/i,'.m3u8$1'):x);
-  w.innerHTML=`<div class="box" style="margin:12px 0"><h4>${esc(c.n)}</h4><video id="tvv" controls playsinline autoplay x-webkit-airplay="allow" style="width:100%;aspect-ratio:16/9;background:#000;border-radius:10px"></video><div class="st" id="tvm" style="margin-top:6px"></div></div>`;
-  const v=$('#tvv'),m=$('#tvm');let k=0;
+  w.innerHTML=`<div class="box" style="margin:12px 0"><h4>${esc(c.n)}</h4>${auto?'':'<video id="tvv" controls playsinline autoplay x-webkit-airplay="allow" style="width:100%;aspect-ratio:16/9;background:#000;border-radius:10px"></video>'}<a class="opt" href="${esc(vl)}" style="display:block;text-align:center;margin-top:8px;text-decoration:none">Abrir no VLC</a><div class="st" id="tvm" style="margin-top:6px"></div></div>`;
+  const sc=$('#scroll');if(sc)sc.scrollTop=0;
+  const m=$('#tvm');
+  if(auto){m.textContent='A abrir no VLC… Se nada acontecer, instala o VLC for Mobile na App Store.';location.href=vl;return}
+  const v=$('#tvv');let k=0;
   const go=()=>{v.src=tries[k];m.textContent=k?'A tentar outra forma…':'A ligar…';if(v.play){const p=v.play();if(p&&p.catch)p.catch(()=>{})}};
-  v.onerror=()=>{k++;if(k<tries.length)go();else m.textContent='Este canal não abriu. Causas habituais: stream http (o iPhone bloqueia numa página https), formato que o Safari não toca, canal desligado ou limitado por país. Tenta outro canal.'};
+  v.onerror=()=>{k++;if(k<tries.length)go();else m.textContent='Este canal não abriu aqui (stream http, formato que o Safari não toca, canal desligado ou limitado por país). Toca em «Abrir no VLC».'};
   v.onplaying=()=>{m.textContent='Em direto'};
-  go();const sc=$('#scroll');if(sc)sc.scrollTop=0;
+  go();
 }
-function tvInit(){let u='';try{u=localStorage.getItem(TVKEY)||''}catch{}const i=$('#tvu');if(i)i.value=u;if(TVL.length){tvStatus(TVL.length+' canais carregados.');tvDraw()}}
+function tvInit(){let u='';try{u=localStorage.getItem(TVKEY)||''}catch{}const i=$('#tvu');if(i)i.value=u;const cb=$('#tvvlc');if(cb)cb.checked=tvAuto();if(TVL.length){tvStatus(TVL.length+' canais carregados.');tvDraw()}}
 let tok=0;
 async function render(){
   const my=++tok;
