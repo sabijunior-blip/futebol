@@ -406,9 +406,13 @@ const sty=()=>LAY[S.lay]?.c||'center';
 /* ===== início ===== */
 async function standings(id){
   if(CACHE['st'+id])return CACHE['st'+id];
-  const d=await j(`${ESPN}v2/sports/soccer/${id}/standings`),ch=d.children||[];
-  const g=(x,n)=>x.stats.find(s=>s.name===n)?.value??'';
-  const rows=ch.flatMap(c=>(c.standings?.entries||[]).map(x=>({gr:ch.length>1?(c.name||c.abbreviation||''):'',id:x.team.id,lo:x.team.logos?.[0]?.href||'',n:x.team.displayName,r:g(x,'rank'),j:g(x,'gamesPlayed'),v:g(x,'wins'),e:g(x,'ties'),d:g(x,'losses'),sg:g(x,'pointDifferential'),p:g(x,'points')})));
+  let rows=[];
+  try{const d=await j(`${ESPN}v2/sports/soccer/${id}/standings`),ch=d.children||[];
+    const g=(x,n)=>x.stats.find(s=>s.name===n)?.value??'';
+    rows=ch.flatMap(c=>(c.standings?.entries||[]).map(x=>({gr:ch.length>1?(c.name||c.abbreviation||''):'',id:x.team.id,lo:x.team.logos?.[0]?.href||'',n:x.team.displayName,r:g(x,'rank'),j:g(x,'gamesPlayed'),v:g(x,'wins'),e:g(x,'ties'),d:g(x,'losses'),sg:g(x,'pointDifferential'),p:g(x,'points')})));
+  }catch{}
+  if(!rows.length){try{rows=await j(`data/tabela_${id}.json?t=${Math.floor(Date.now()/6e5)}`)}catch{}}
+  if(!rows.length)throw new Error('sem classificação');
   return CACHE['st'+id]=rows.sort((a,b)=>String(a.gr).localeCompare(String(b.gr))||a.r-b.r);
 }
 function diaCard(up){
@@ -523,7 +527,7 @@ function defs(){
     <button class="opt" data-tvvlc="1">Abrir esta lista no VLC (escolhes o canal lá)</button>
     <div class="st" id="tvs" style="margin:6px 0"></div>
     <div id="tvp"></div>
-    <details style="margin:8px 0"><summary class="st">Se a lista não carregar</summary>
+    <details id="tvmore" style="margin:8px 0"><summary class="st">Se a lista não carregar</summary>
       <p>Abre o endereço da lista no Safari, seleciona tudo e copia, e cola abaixo. Ou guarda o ficheiro (.m3u ou .m3u8) em Ficheiros e escolhe-o aqui. Assim a app não precisa de ler o servidor.</p>
       <label class="opt" style="display:block;text-align:center">Escolher ficheiro<input id="tvf" type="file" accept=".m3u,.m3u8,.txt" hidden></label>
       <textarea id="tvt" rows="4" placeholder="#EXTM3U …"></textarea>
@@ -567,7 +571,8 @@ function sSave(id,o){
   catch{try{const l=JSON.parse(localStorage.getItem('fut_si')||'[]');l.slice(0,40).forEach(k=>localStorage.removeItem(sKey(k)));localStorage.setItem('fut_si',JSON.stringify(l.slice(40)))}catch{}}
 }
 async function getSum(x,fresh){
-  const id=x.e.id;if(!fresh&&SUMC[id])return SUMC[id];
+  const id=x.e.id;if(!/^\d+$/.test(String(id)))throw new Error('sem detalhes');
+  if(!fresh&&SUMC[id])return SUMC[id];
   const post=state(x)==='post';
   if(post&&!fresh){
     try{const o=JSON.parse(localStorage.getItem(sKey(id))||'null');if(o)return SUMC[id]=fromDb(o)}catch{}
@@ -614,6 +619,7 @@ function mtab(k){
   const x=CUR;if(!x)return;
   document.querySelectorAll('#mt .seg').forEach(b=>b.classList.toggle('on',b.dataset.mt===k));
   const mc=$('#mc');if(!mc)return;
+  if(!/^\d+$/.test(String(x.e.id))&&(k==='r'||k==='e')){mc.innerHTML='<div class="box"><div class="st">Esta competição não tem linha do tempo nem escalações na fonte de dados. Tens o resultado, a tabela e o resumo em vídeo.</div></div>';return}
   if(k==='r'){mc.innerHTML='<div class="box"><h4>Linha do tempo</h4><div id="tl"><div class="st">A carregar…</div></div></div>';
     if(state(x)==='pre')$('#tl').innerHTML='<div class="st">O jogo ainda não começou.</div>';else tline(x)}
   else{mc.innerHTML='<div id="lub"></div>';if(k==='t')showTab();else lineups()}
@@ -791,10 +797,16 @@ async function vid(x){
 }
 async function openClub(id,l,n){
   CUR=null;clearInterval(TMR);sheet(esc(n),'<p class="msg">A carregar…</p>');
-  const B=`${ESPN}site/v2/sports/soccer/${l}/teams/${id}/`;
-  const [s0,s1,s2,ro]=await Promise.allSettled([j(B+'schedule'),j(B+'schedule?fixture=true'),j(B+'schedule?fixture=false'),j(B+'roster')]);
+  const LOCAL=['por.2'].includes(l);
+  let s0,s1,s2,ro;
+  if(LOCAL){s0=s1=s2=ro={status:'rejected'}}
+  else{const B=`${ESPN}site/v2/sports/soccer/${l}/teams/${id}/`;
+    [s0,s1,s2,ro]=await Promise.allSettled([j(B+'schedule'),j(B+'schedule?fixture=true'),j(B+'schedule?fixture=false'),j(B+'roster')])}
   const em=new Map();[s0,s1,s2].forEach(r=>{if(r.status==='fulfilled')(r.value.events||[]).forEach(e=>em.set(e.id,e))});
-  const ev=[...em.values()].sort((a,b)=>new Date(a.date)-new Date(b.date)),logo=[s0,s1,s2].map(r=>r.status==='fulfilled'?r.value.team?.logo:'').find(Boolean)||'';
+  let ev=[...em.values()].sort((a,b)=>new Date(a.date)-new Date(b.date)),logo=[s0,s1,s2].map(r=>r.status==='fulfilled'?r.value.team?.logo:'').find(Boolean)||'';
+  if(LOCAL){const mine=evs().filter(x=>x.l.id===l&&cp(x).some(y=>String(y.team.id)===String(id)));
+    ev=mine.map(x=>({id:x.e.id,date:x.e.date,competitions:[{competitors:x.e.competitions[0].competitors.map(y=>({homeAway:y.homeAway,score:{displayValue:y.score},team:y.team})),status:x.e.status}]}));
+    const me=mine[0]&&cp(mine[0]).find(z=>String(z.team.id)===String(id));logo=me?.team?.logo||''}
   const g=y=>y?.score?.displayValue??y?.score??'',lg2=y=>y?.team?.logo||y?.team?.logos?.[0]?.href||'',rr=[],fut=[];
   const tl=y=>`<span class="t"><img src="${esc(lg2(y))}" alt="" onerror="this.style.visibility='hidden'"><span>${esc(y?.team?.displayName)}</span></span>`;
   const jg=ev.map(e=>{const c=e.competitions?.[0],cs=c?.competitors||[],h=cs.find(y=>y.homeAway==='home')||cs[0],w=cs.find(y=>y.homeAway==='away')||cs[1],d=new Date(e.date);
@@ -856,7 +868,7 @@ document.addEventListener('click',async e=>{
   if(t.closest('[data-dg]')){
     const o=$('#dgo');o.innerHTML='<p class="msg">A testar…</p>';
     const T=async(n,u)=>{try{const r=await fetch(u);let x='';if(r.ok){const tx=await r.text();x=tx.length+' bytes';try{const d=JSON.parse(tx);if(d.events)x+=', '+d.events.length+' jogos';else if(Array.isArray(d))x+=', '+d.length+' entradas'}catch{x+=' (não é JSON)'}}return `${r.ok?'✅':'❌'} ${n}: ${r.status} ${x}`}catch(e){return `❌ ${n}: sem resposta (${e.message})`}};
-    const q='?t='+Date.now(),rows=await Promise.all([T('data/por.1.json','data/por.1.json'+q),T('data/eng.1.json','data/eng.1.json'+q),T('data/fotos.json','data/fotos.json'+q),T('canais.json','canais.json'+q),T('ESPN scoreboard',ESPN+'site/v2/sports/soccer/por.1/scoreboard'),T('manifest.json','manifest.json'+q)]);
+    const q='?t='+Date.now(),rows=await Promise.all([T('data/por.1.json','data/por.1.json'+q),T('data/eng.1.json','data/eng.1.json'+q),T('data/por.2.json','data/por.2.json'+q),T('data/fotos.json','data/fotos.json'+q),T('canais.json','canais.json'+q),T('ESPN scoreboard',ESPN+'site/v2/sports/soccer/por.1/scoreboard'),T('manifest.json','manifest.json'+q)]);
     o.innerHTML=rows.map(r=>`<div style="font-size:13px;padding:6px 0;border-bottom:1px solid var(--line)">${esc(r)}</div>`).join('')+`<p>Endereço desta página: ${esc(location.href)}</p><p>Altura: janela ${innerHeight}, ecrã ${screen.height}, corpo ${document.body.getBoundingClientRect().height|0}.</p><p>Jogos em memória: ${MAP.size}. Base de dados ${STAT?'carregada':'não carregada'}.</p>`;return}
   if(b=t.closest('[data-clr]')){
     const all=b.dataset.clr==='all';
@@ -947,7 +959,7 @@ async function tvGo(){
   u=tvNorm(u);if(i)i.value=u;try{localStorage.setItem(TVKEY,u)}catch{}
   tvStatus('A carregar a lista…');
   try{const t=await tvFetch(u);tvSet(parseM3U(t),t,u)}
-  catch(e){tvStatus('Não foi possível ler a lista ('+e.message+'). Causas habituais: o servidor não deixa páginas web lê-la, ou o endereço é http. Podes escolher o ficheiro da lista ou colar o conteúdo, logo abaixo.',true)}
+  catch(e){tvStatus('A app não consegue ler esta lista diretamente ('+e.message+'). Com endereços http isto é normal. Usa «Abrir esta lista no VLC», ou cola o conteúdo da lista na secção aberta abaixo.',true);const d=$('#tvmore');if(d)d.open=true}
 }
 function tvDraw(){
   const box=$('#tvl'),ctl=$('#tvc');if(!box)return;
